@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Universal Website Scraper</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh;
+            color: #222;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 24px 28px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+        }
+
+        h1 {
+            margin-top: 0;
+            text-align: center;
+            color: #203a43;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #555;
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px 14px;
+            font-size: 15px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #2c5364;
+        }
+
+        button {
+            padding: 12px 18px;
+            border-radius: 8px;
+            border: none;
+            background: #2c5364;
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        button:hover {
+            background: #203a43;
+        }
+
+        .status {
+            font-size: 14px;
+            margin: 10px 0;
+            color: #666;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 10px;
+        }
+
+        .download {
+            background: #0f2027;
+            font-size: 13px;
+            padding: 8px 14px;
+        }
+
+        .accordion {
+            border-top: 1px solid #eee;
+        }
+
+        .section {
+            border-bottom: 1px solid #eee;
+        }
+
+        .section-header {
+            padding: 12px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fafafa;
+        }
+
+        .section-header:hover {
+            background: #f0f0f0;
+        }
+
+        .section-title {
+            font-weight: 600;
+        }
+
+        .section-type {
+            font-size: 12px;
+            color: #777;
+        }
+
+        .section-content {
+            display: none;
+            padding: 12px;
+            background: #fcfcfc;
+        }
+
+        pre {
+            background: #1e1e1e;
+            color: #dcdcdc;
+            padding: 14px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Universal Website Scraper</h1>
+        <div class="subtitle">
+            Paste any website URL and get structured JSON output
+        </div>
+
+        <div class="input-row">
+            <input id="urlInput" type="text" placeholder="https://example.com" />
+            <button onclick="scrape()">Scrape</button>
+        </div>
+
+        <div id="status" class="status"></div>
+
+        <div class="actions" id="actions" style="display:none;">
+            <button class="download" onclick="downloadJSON()">Download JSON</button>
+        </div>
+
+        <div id="results" class="accordion"></div>
+    </div>
+
+    <script>
+        let lastResult = null;
+
+        async function scrape() {
+            const url = document.getElementById("urlInput").value;
+            if (!url) {
+                alert("Please enter a URL");
+                return;
+            }
+
+            document.getElementById("status").innerText = "Scraping in progress...";
+            document.getElementById("results").innerHTML = "";
+            document.getElementById("actions").style.display = "none";
+
+            const res = await fetch("/scrape", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url })
+            });
+
+            const data = await res.json();
+            lastResult = data;
+
+            document.getElementById("status").innerText =
+                `Found ${data.result.sections.length} sections`;
+
+            document.getElementById("actions").style.display = "flex";
+
+            renderSections(data.result.sections);
+        }
+
+        function renderSections(sections) {
+            const container = document.getElementById("results");
+            container.innerHTML = "";
+
+            sections.forEach((sec, index) => {
+                const div = document.createElement("div");
+                div.className = "section";
+
+                div.innerHTML = `
+          <div class="section-header" onclick="toggle(${index})">
+            <div>
+              <div class="section-title">${sec.label}</div>
+              <div class="section-type">${sec.type}</div>
+            </div>
+            <div>+</div>
+          </div>
+          <div class="section-content" id="content-${index}">
+            <pre>${JSON.stringify(sec, null, 2)}</pre>
+          </div>
+        `;
+
+                container.appendChild(div);
+            });
+        }
+
+        function toggle(i) {
+            const el = document.getElementById(`content-${i}`);
+            el.style.display = el.style.display === "block" ? "none" : "block";
+        }
+
+        function downloadJSON() {
+            const blob = new Blob(
+                [JSON.stringify(lastResult, null, 2)],
+                { type: "application/json" }
+            );
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "scrape-result.json";
+            a.click();
+
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+
+</html>
